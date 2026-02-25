@@ -2,6 +2,19 @@ export type AppMode = "launcher" | "terminal" | "evals";
 export type EvalStepId = "analysis" | "generation" | "execution" | "report";
 export type EvalStepStatus = "pending" | "running" | "completed" | "error";
 export type ScenarioType = "direct" | "paraphrased" | "edge_case" | "negative";
+export type ScenarioWarningType = "forbidden_word" | "near_duplicate" | "negative_leak";
+
+export interface ScenarioWarning {
+  scenarioId: string;
+  type: ScenarioWarningType;
+  message: string;
+}
+
+export const EVAL_THRESHOLDS = {
+  triggerRate: 0.70,
+  accuracy: 0.75,
+  minQuality: 6.0,
+} as const;
 
 export interface DiscoveredComponent {
   id: string;
@@ -53,6 +66,7 @@ export interface ExecutionRun {
   tokenUsage: TokenUsage;
   costUsd: number;
   duration: number;
+  timeToFirstToolCall: number | null;
 }
 
 export interface ScenarioResult {
@@ -72,6 +86,8 @@ export interface ComponentMetrics {
   falsePositives: number;
   falseNegatives: number;
   scenarioResults: ScenarioResult[];
+  passed: boolean;
+  refined: boolean;
 }
 
 export interface EvalReport {

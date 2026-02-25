@@ -1,8 +1,8 @@
 import { useCallback, useState } from "react";
-import { Sparkles, Loader2 } from "lucide-react";
+import { Sparkles, Loader2, AlertTriangle } from "lucide-react";
 
 import { ScenarioList } from "./ScenarioList";
-import type { Experiment, EvalScenario } from "../../../shared/eval-types";
+import type { Experiment, EvalScenario, ScenarioWarning } from "../../../shared/eval-types";
 import type { useExperimentStore } from "../../hooks/useExperimentStore";
 
 interface GenerationStepProps {
@@ -13,6 +13,7 @@ interface GenerationStepProps {
 export function GenerationStep({ experiment, store }: GenerationStepProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<ScenarioWarning[]>([]);
   const stepStatus = experiment.steps.find((s) => s.id === "generation")?.status || "pending";
   const selectedComponents = experiment.components.filter((c) => c.selected);
 
@@ -20,6 +21,7 @@ export function GenerationStep({ experiment, store }: GenerationStepProps) {
     if (selectedComponents.length === 0) return;
     setLoading(true);
     setError(null);
+    setWarnings([]);
     store.setStepStatus(experiment.id, "generation", "running");
     try {
       const result = await window.colmena.eval.generationStart(
@@ -27,6 +29,7 @@ export function GenerationStep({ experiment, store }: GenerationStepProps) {
         experiment.workingDir,
       );
       store.setScenarios(experiment.id, result.scenarios);
+      setWarnings(result.warnings ?? []);
       store.setStepStatus(experiment.id, "generation", "completed");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Generation failed");
@@ -133,6 +136,19 @@ export function GenerationStep({ experiment, store }: GenerationStepProps) {
 
       {error && (
         <div style={{ padding: "12px 24px", color: "var(--error)", fontSize: 13 }}>{error}</div>
+      )}
+
+      {warnings.length > 0 && (
+        <div style={{ margin: "0 24px", padding: "10px 14px", backgroundColor: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.25)", borderRadius: "var(--radius)", display: "flex", gap: 8, alignItems: "flex-start" }}>
+          <AlertTriangle size={14} style={{ color: "var(--accent)", flexShrink: 0, marginTop: 1 }} />
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--accent)" }}>{warnings.length} scenario warning{warnings.length !== 1 ? "s" : ""}</div>
+            {warnings.slice(0, 3).map((w, i) => (
+              <div key={i} style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>{w.message}</div>
+            ))}
+            {warnings.length > 3 && <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>…and {warnings.length - 3} more</div>}
+          </div>
+        </div>
       )}
 
       <div style={{ flex: 1, overflow: "auto", padding: 24 }}>

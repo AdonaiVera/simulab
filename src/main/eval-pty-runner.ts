@@ -62,6 +62,7 @@ export async function runPipeEval(
   let totalCacheRead = 0;
   let totalCacheWrite = 0;
   let success = true;
+  let timeToFirstToolCall: number | null = null;
 
   try {
     let currentInput = wrappedPrompt;
@@ -89,6 +90,9 @@ export async function runPipeEval(
 
       const result = await runClaudeTurn(cmd, currentInput, cwd, win, runId, lt, activeProcesses);
       accumulateTokens(result, log, allToolCalls);
+      if (timeToFirstToolCall === null && result.toolCalls.length > 0) {
+        timeToFirstToolCall = Date.now() - startTime;
+      }
 
       if (!sessionId && result.sessionId) sessionId = result.sessionId;
       totalCost += result.costUsd;
@@ -134,6 +138,7 @@ export async function runPipeEval(
     tokenUsage: { inputTokens: totalInput, outputTokens: totalOutput, cacheRead: totalCacheRead, cacheWrite: totalCacheWrite },
     costUsd: totalCost,
     duration: Date.now() - startTime,
+    timeToFirstToolCall,
   };
 
   send(win, "eval:execution:runStatus", runId, run.status, transcript);

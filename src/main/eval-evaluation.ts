@@ -4,14 +4,7 @@ import type { BrowserWindow } from "electron";
 
 import { getLoginShellPath } from "./pty-manager";
 import { saveReport, loadTranscript } from "./eval-store";
-import type {
-  DiscoveredComponent,
-  EvalScenario,
-  ExecutionRun,
-  EvalReport,
-  ComponentMetrics,
-  ScenarioResult,
-} from "../shared/eval-types";
+import { EVAL_THRESHOLDS, type DiscoveredComponent, type EvalScenario, type ExecutionRun, type EvalReport, type ComponentMetrics, type ScenarioResult } from "../shared/eval-types";
 
 let activeProcess: ChildProcess | null = null;
 
@@ -36,7 +29,7 @@ function programmaticPass(
     if (!evaluatedCompIds.has(comp.id)) continue;
     metricsMap.set(comp.id, {
       componentId: comp.id, triggerRate: 0, accuracy: 0, avgQuality: 0,
-      falsePositives: 0, falseNegatives: 0, scenarioResults: [],
+      falsePositives: 0, falseNegatives: 0, scenarioResults: [], passed: false, refined: false,
     });
   }
 
@@ -71,6 +64,7 @@ function programmaticPass(
       const correct = total - metrics.falsePositives - metrics.falseNegatives;
       metrics.accuracy = correct / total;
     }
+    metrics.passed = metrics.triggerRate >= EVAL_THRESHOLDS.triggerRate && metrics.accuracy >= EVAL_THRESHOLDS.accuracy;
   }
 
   return Array.from(metricsMap.values());
@@ -166,6 +160,9 @@ export async function runEvaluation(
 
   let metrics = programmaticPass(scenarios, runs, components);
   metrics = await llmJudgePass(window, scenarios, runs, experimentId, metrics);
+  for (const m of metrics) {
+    m.passed = m.triggerRate >= EVAL_THRESHOLDS.triggerRate && m.accuracy >= EVAL_THRESHOLDS.accuracy && m.avgQuality >= EVAL_THRESHOLDS.minQuality;
+  }
 
   const allResults = metrics.flatMap((m) => m.scenarioResults);
   const n = metrics.length || 1;

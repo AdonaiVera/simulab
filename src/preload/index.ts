@@ -7,6 +7,7 @@ import type {
   ExecutionRun,
   ExecutionMode,
   EvalReport,
+  ScenarioWarning,
 } from "../shared/eval-types";
 
 const api = {
@@ -25,7 +26,7 @@ const api = {
     generationStart: (
       components: DiscoveredComponent[],
       workingDir: string,
-    ): Promise<{ scenarios: EvalScenario[] }> =>
+    ): Promise<{ scenarios: EvalScenario[]; warnings: ScenarioWarning[] }> =>
       ipcRenderer.invoke("eval:generation:start", components, workingDir),
     executionStart: (
       scenarios: EvalScenario[],
@@ -41,6 +42,15 @@ const api = {
       components: DiscoveredComponent[],
     ): Promise<{ report: EvalReport | null }> =>
       ipcRenderer.invoke("eval:evaluation:start", experimentId, scenarios, runs, components),
+    refinementStart: (
+      experimentId: string,
+      scenarios: EvalScenario[],
+      runs: ExecutionRun[],
+      components: DiscoveredComponent[],
+      report: EvalReport,
+      workingDir: string,
+    ): Promise<{ newScenarios: EvalScenario[]; newRuns: ExecutionRun[]; refinedIds: string[] }> =>
+      ipcRenderer.invoke("eval:refinement:start", experimentId, scenarios, runs, components, report, workingDir),
     abort: () => ipcRenderer.send("eval:abort"),
     openLogsFolder: (experimentId: string): Promise<void> =>
       ipcRenderer.invoke("eval:openLogsFolder", experimentId),
@@ -77,6 +87,11 @@ const api = {
       const handler = (_event: Electron.IpcRendererEvent, chunk: string) => callback(chunk);
       ipcRenderer.on("eval:evaluation:data", handler);
       return () => ipcRenderer.removeListener("eval:evaluation:data", handler);
+    },
+    onRefinementData: (callback: (chunk: string) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, chunk: string) => callback(chunk);
+      ipcRenderer.on("eval:refinement:data", handler);
+      return () => ipcRenderer.removeListener("eval:refinement:data", handler);
     },
   },
 };

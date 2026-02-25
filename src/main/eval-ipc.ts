@@ -5,12 +5,14 @@ import { runAnalysis, abortAnalysis } from "./eval-analysis";
 import { runGeneration, abortGeneration } from "./eval-generation";
 import { runExecution, abortExecution, cleanupEvalWorktree } from "./eval-execution";
 import { runEvaluation, abortEvaluation } from "./eval-evaluation";
+import { runRefinement } from "./eval-refinement";
 import type {
   Experiment,
   DiscoveredComponent,
   EvalScenario,
   ExecutionRun,
   ExecutionMode,
+  EvalReport,
 } from "../shared/eval-types";
 
 export function registerEvalIpcHandlers(window: BrowserWindow): void {
@@ -64,6 +66,21 @@ export function registerEvalIpcHandlers(window: BrowserWindow): void {
       components: DiscoveredComponent[],
     ) => {
       return runEvaluation(window, experimentId, scenarios, runs, components);
+    },
+  );
+
+  ipcMain.handle(
+    "eval:refinement:start",
+    async (
+      _event,
+      experimentId: string,
+      scenarios: EvalScenario[],
+      runs: ExecutionRun[],
+      components: DiscoveredComponent[],
+      report: EvalReport,
+      workingDir: string,
+    ) => {
+      return runRefinement(window, experimentId, scenarios, runs, components, report, workingDir);
     },
   );
 

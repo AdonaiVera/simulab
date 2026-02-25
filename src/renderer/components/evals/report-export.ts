@@ -1,4 +1,4 @@
-import type { Experiment, ExecutionRun, ComponentMetrics, DiscoveredComponent } from "../../../shared/eval-types";
+import type { Experiment, ExecutionRun, ComponentMetrics, DiscoveredComponent, EvalScenario } from "../../../shared/eval-types";
 
 function getCompName(id: string, components: DiscoveredComponent[]) {
   return components.find((c) => c.id === id)?.name || id;
@@ -88,6 +88,55 @@ export function buildMarkdown(experiment: Experiment): string {
   }
 
   return lines.join("\n");
+}
+
+function csvCell(value: unknown): string {
+  const s = String(value ?? "");
+  return s.includes(",") || s.includes('"') || s.includes("\n")
+    ? `"${s.replace(/"/g, '""').replace(/\n/g, " ")}"`
+    : s;
+}
+
+export function buildCsv(experiment: Experiment): string {
+  const r = experiment.report;
+  if (!r) return "";
+
+  const headers = [
+    "experimentId", "componentName", "scenarioType", "scenarioPrompt",
+    "withToolsScore", "withoutToolsScore", "toolLift", "taskCompleted",
+    "triggerRate", "accuracy", "avgQuality", "timeToFirstToolMs", "costUsd", "durationMs",
+  ];
+
+  const rows: string[] = [headers.join(",")];
+
+  for (const m of r.componentMetrics) {
+    const name = getCompName(m.componentId, experiment.components);
+    for (const sr of m.scenarioResults) {
+      const scenario = experiment.scenarios.find((s: EvalScenario) => s.id === sr.scenarioId);
+      const run = experiment.runs.find(
+        (ru: ExecutionRun) => ru.scenarioId === sr.scenarioId && ru.variant === "with_tools",
+      );
+      if (!scenario) continue;
+      rows.push([
+        csvCell(experiment.id),
+        csvCell(name),
+        csvCell(scenario.type),
+        csvCell(scenario.prompt),
+        csvCell(sr.withToolsScore),
+        csvCell(sr.withoutToolsScore),
+        csvCell(sr.toolLift.toFixed(2)),
+        csvCell(sr.taskCompleted),
+        csvCell((m.triggerRate * 100).toFixed(0)),
+        csvCell((m.accuracy * 100).toFixed(0)),
+        csvCell(m.avgQuality.toFixed(1)),
+        csvCell(run?.timeToFirstToolCall ?? ""),
+        csvCell(run?.costUsd?.toFixed(4) ?? ""),
+        csvCell(run?.duration ?? ""),
+      ].join(","));
+    }
+  }
+
+  return rows.join("\n");
 }
 
 export function buildJson(experiment: Experiment): string {

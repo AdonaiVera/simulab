@@ -4,7 +4,7 @@ import type { BrowserWindow } from "electron";
 import crypto from "crypto";
 
 import { getLoginShellPath } from "./pty-manager";
-import type { DiscoveredComponent, EvalScenario, ScenarioType } from "../shared/eval-types";
+import type { DiscoveredComponent, EvalScenario, ScenarioType, ScenarioWarning } from "../shared/eval-types";
 
 let activeProcess: ChildProcess | null = null;
 
@@ -82,15 +82,53 @@ function parseScenarios(
   }
 }
 
+function wordOverlap(a: string, b: string): number {
+  const wa = new Set(a.toLowerCase().split(/\s+/).filter((w) => w.length > 3));
+  const wb = new Set(b.toLowerCase().split(/\s+/).filter((w) => w.length > 3));
+  const shared = [...wa].filter((w) => wb.has(w)).length;
+  return shared / Math.max(wa.size, wb.size, 1);
+}
+
+function validateScenarios(
+  scenarios: EvalScenario[],
+  components: DiscoveredComponent[],
+): ScenarioWarning[] {
+  const forbidden = new Set(
+    components.flatMap((c) => [c.name.toLowerCase(), ...c.triggers.map((t) => t.toLowerCase())]),
+  );
+  const warnings: ScenarioWarning[] = [];
+
+  for (const s of scenarios) {
+    const lower = s.prompt.toLowerCase();
+    for (const word of forbidden) {
+      if (word && lower.includes(word)) {
+        warnings.push({ scenarioId: s.id, type: "forbidden_word", message: `Prompt mentions "${word}"` });
+        break;
+      }
+    }
+    if (/\/[a-z]/.test(s.prompt)) {
+      warnings.push({ scenarioId: s.id, type: "forbidden_word", message: "Prompt contains a slash command" });
+    }
+    const peers = scenarios.filter((p) => p.componentId === s.componentId && p.id !== s.id);
+    for (const peer of peers) {
+      if (wordOverlap(s.prompt, peer.prompt) > 0.7) {
+        warnings.push({ scenarioId: s.id, type: "near_duplicate", message: "Nearly identical to another scenario" });
+        break;
+      }
+    }
+  }
+  return warnings;
+}
+
 export async function runGeneration(
   window: BrowserWindow,
   components: DiscoveredComponent[],
   workingDir: string,
-): Promise<{ scenarios: EvalScenario[] }> {
+): Promise<{ scenarios: EvalScenario[]; warnings: ScenarioWarning[] }> {
   abortGeneration();
 
   const selected = components.filter((c) => c.selected);
-  if (selected.length === 0) return { scenarios: [] };
+  if (selected.length === 0) return { scenarios: [], warnings: [] };
 
   const prompt = buildPrompt(selected, workingDir);
   const shellPath = getLoginShellPath();
@@ -121,12 +159,13 @@ export async function runGeneration(
     child.on("close", () => {
       activeProcess = null;
       const scenarios = parseScenarios(output, selected);
-      resolve({ scenarios });
+      const warnings = validateScenarios(scenarios, selected);
+      resolve({ scenarios, warnings });
     });
 
     child.on("error", () => {
       activeProcess = null;
-      resolve({ scenarios: [] });
+      resolve({ scenarios: [], warnings: [] });
     });
 
     child.stdin?.write(prompt);
