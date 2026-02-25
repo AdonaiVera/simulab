@@ -1,0 +1,39 @@
+{
+  "name": "simulab",
+  "version": "0.1.0",
+  "description": "Standalone eval platform for Claude Code tools, MCP servers, and hooks",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "postinstall": "electron-builder install-app-deps"
+  },
+  "author": "Adonai Vera",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@monaco-editor/react": "^4.7.0",
+    "@tailwindcss/vite": "^4.1.18",
+    "@vitejs/plugin-react": "^5.1.4",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "electron-store": "^11.0.2",
+    "electron-vite": "^5.0.0",
+    "lucide-react": "^0.564.0",
+    "nanoid": "^5.1.6",
+    "radix-ui": "^1.4.3",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "tailwind-merge": "^3.4.0",
+    "tailwindcss": "^4.1.18",
+    "vite": "^7.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^25.2.3",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "electron": "^30.5.1",
+    "electron-builder": "^26.7.0",
+    "typescript": "^5.9.3"
+  }
+}
